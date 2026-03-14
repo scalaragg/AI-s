@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Мини-платформер</title>
+<style>
+  body { margin:0; overflow:hidden; background:#111; font-family:Arial; }
+  #game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background: linear-gradient(#87CEEB, #E0F7FA);
+    overflow: hidden;
+  }
+  #player {
+    position: absolute;
+    width: 40px;
+    height: 60px;
+    background: #f44;
+    border-radius: 8px 8px 4px 4px;
+    left: 100px;
+    bottom: 100px;
+    transition: transform 0.08s;
+  }
+  .platform {
+    position: absolute;
+    background: #5a3;
+    border: 3px solid #3a1;
+    border-radius: 6px;
+    box-shadow: 0 4px 8px #0003;
+  }
+  #score {
+    position: absolute;
+    top: 15px;
+    left: 20px;
+    color: white;
+    font-size: 28px;
+    text-shadow: 2px 2px 4px #000;
+    z-index: 10;
+  }
+  .coin {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    background: gold;
+    border-radius: 50%;
+    box-shadow: 0 0 10px gold;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="player"></div>
+  <div id="score">0</div>
+</div>
+
+<script>
+const player = document.getElementById('player');
+const game   = document.getElementById('game');
+const scoreEl = document.getElementById('score');
+
+let x = 100, y = 100;
+let vx = 0, vy = 0;
+let onGround = false;
+let score = 0;
+
+const gravity = 0.65;
+const jumpPower = -13;
+const moveSpeed = 4;
+
+const keys = {};
+
+// ------------------ платформы ------------------
+const platforms = [
+  {x:0,   y:0,   w:window.innerWidth, h:40},   // пол
+  {x:180, y:220, w:160, h:20},
+  {x:420, y:340, w:140, h:20},
+  {x:680, y:180, w:180, h:20},
+  {x:980, y:280, w:120, h:20},
+];
+
+platforms.forEach(p => {
+  const div = document.createElement('div');
+  div.className = 'platform';
+  div.style.left   = p.x + 'px';
+  div.style.bottom = p.y + 'px';
+  div.style.width  = p.w + 'px';
+  div.style.height = p.h + 'px';
+  game.appendChild(div);
+  p.div = div;
+});
+
+// ------------------ монетки ------------------
+const coins = [];
+function spawnCoin() {
+  const coin = document.createElement('div');
+  coin.className = 'coin';
+  coin.style.left = (Math.random()*window.innerWidth*0.8 + 100) + 'px';
+  coin.style.bottom = (Math.random()*400 + 100) + 'px';
+  game.appendChild(coin);
+  coins.push(coin);
+}
+for(let i=0; i<8; i++) spawnCoin();
+
+// ------------------ управление ------------------
+window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+window.addEventListener('keyup',   e => keys[e.key.toLowerCase()] = false);
+
+function update() {
+  // движение влево / вправо
+  vx = 0;
+  if (keys['a'] || keys['arrowleft'])  vx = -moveSpeed;
+  if (keys['d'] || keys['arrowright']) vx = +moveSpeed;
+
+  // прыжок
+  if ((keys['w'] || keys[' '] || keys['arrowup']) && onGround) {
+    vy = jumpPower;
+    onGround = false;
+  }
+
+  // физика
+  vy += gravity;
+  x += vx;
+  y += vy;
+
+  // столкновение с полом/платформами
+  onGround = false;
+  for (let p of platforms) {
+    if (
+      x + 40 > p.x &&
+      x     < p.x + p.w &&
+      y + 60 > p.y &&
+      y + 60 < p.y + p.h + vy &&
+      vy > 0
+    ) {
+      y = p.y + p.h;
+      vy = 0;
+      onGround = true;
+    }
+  }
+
+  // границы экрана
+  if (x < 0) x = 0;
+  if (x > window.innerWidth - 40) x = window.innerWidth - 40;
+  if (y < 0) { y = 0; vy = 0; }
+
+  // сбор монеток
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    const cx = parseFloat(c.style.left);
+    const cy = parseFloat(c.style.bottom);
+
+    if (
+      x + 40 > cx &&
+      x     < cx + 24 &&
+      y + 60 > cy &&
+      y     < cy + 24
+    ) {
+      score++;
+      scoreEl.textContent = score;
+      c.remove();
+      coins.splice(i, 1);
+      setTimeout(spawnCoin, 1800); // новая через ~2 сек
+    }
+  }
+
+  // отрисовка игрока
+  player.style.left   = x + 'px';
+  player.style.bottom = y + 'px';
+
+  // поворот при движении
+  if (vx > 0) player.style.transform = 'scaleX(1)';
+  if (vx < 0) player.style.transform = 'scaleX(-1)';
+
+  requestAnimationFrame(update);
+}
+
+update();
+</script>
+</body>
+</html>
